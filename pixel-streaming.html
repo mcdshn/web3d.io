@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Unreal Engine Pixel Streaming</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            color: #fff;
+        }
+
+        .header {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 1.5rem 2rem;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .header h1 {
+            font-size: 1.8rem;
+            font-weight: 600;
+        }
+
+        .header p {
+            opacity: 0.9;
+            margin-top: 0.3rem;
+            font-size: 0.9rem;
+        }
+
+        .container {
+            flex: 1;
+            display: flex;
+            padding: 2rem;
+            gap: 2rem;
+            max-width: 1800px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .connection-panel {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            color: #333;
+        }
+
+        .connection-panel h2 {
+            font-size: 1.2rem;
+            margin-bottom: 1rem;
+            color: #667eea;
+        }
+
+        .input-group {
+            margin-bottom: 1rem;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+            font-size: 0.9rem;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 0.75rem;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s;
+        }
+
+        .input-group input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn {
+            padding: 0.75rem 2rem;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-danger {
+            background: #e74c3c;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #c0392b;
+        }
+
+        .stream-container {
+            flex: 1;
+            background: rgba(0, 0, 0, 0.8);
+            border-radius: 12px;
+            overflow: hidden;
+            position: relative;
+            min-height: 500px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        #streamVideo {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: none;
+        }
+
+        #streamVideo.active {
+            display: block;
+        }
+
+        .placeholder {
+            text-align: center;
+            padding: 3rem;
+        }
+
+        .placeholder-icon {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+            opacity: 0.5;
+        }
+
+        .placeholder h3 {
+            font-size: 1.5rem;
+            margin-bottom: 0.5rem;
+            opacity: 0.8;
+        }
+
+        .placeholder p {
+            opacity: 0.6;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 0.5rem;
+        }
+
+        .status-indicator.disconnected {
+            background: #e74c3c;
+        }
+
+        .status-indicator.connecting {
+            background: #f39c12;
+            animation: pulse 1.5s infinite;
+        }
+
+        .status-indicator.connected {
+            background: #2ecc71;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .controls-panel {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            color: #333;
+            width: 300px;
+        }
+
+        .controls-panel h3 {
+            font-size: 1.1rem;
+            margin-bottom: 1rem;
+            color: #667eea;
+        }
+
+        .control-item {
+            margin-bottom: 1.5rem;
+        }
+
+        .control-item label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+            font-size: 0.9rem;
+        }
+
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 24px;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: 0.4s;
+            border-radius: 24px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: 0.4s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider {
+            background-color: #667eea;
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(26px);
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.75rem;
+            margin-top: 1rem;
+        }
+
+        .stat-box {
+            background: #f8f9fa;
+            padding: 0.75rem;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #667eea;
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: #666;
+            margin-top: 0.25rem;
+        }
+
+        .info-message {
+            background: rgba(52, 152, 219, 0.1);
+            border-left: 4px solid #3498db;
+            padding: 1rem;
+            border-radius: 4px;
+            margin-top: 1rem;
+            font-size: 0.9rem;
+            color: #2c3e50;
+        }
+
+        @media (max-width: 1024px) {
+            .container {
+                flex-direction: column;
+            }
+
+            .controls-panel {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🎮 Unreal Engine Pixel Streaming</h1>
+        <p>Yüksek kaliteli 3D içeriği tarayıcınızda deneyimleyin</p>
+    </div>
+
+    <div class="container">
+        <div class="main-content">
+            <div class="connection-panel">
+                <h2>
+                    <span class="status-indicator disconnected" id="statusIndicator"></span>
+                    Sunucu Bağlantısı
+                </h2>
+                <div class="input-group">
+                    <label for="serverUrl">Signaling Server URL</label>
+                    <input type="text" id="serverUrl" placeholder="ws://localhost:80" value="ws://localhost:80">
+                </div>
+                <button class="btn btn-primary" id="connectBtn" onclick="connect()">Bağlan</button>
+                <button class="btn btn-danger" id="disconnectBtn" onclick="disconnect()" style="display: none; margin-left: 1rem;">Bağlantıyı Kes</button>
+                
+                <div class="info-message">
+                    <strong>💡 İpucu:</strong> Unreal Engine Pixel Streaming sunucunuzun çalıştığından ve WebSocket adresinin doğru olduğundan emin olun.
+                </div>
+            </div>
+
+            <div class="stream-container">
+                <video id="streamVideo" autoplay playsinline></video>
+                <div class="placeholder" id="placeholder">
+                    <div class="placeholder-icon">🎬</div>
+                    <h3>Stream Başlatılmayı Bekliyor</h3>
+                    <p>Sunucuya bağlanmak için yukarıdaki "Bağlan" butonuna tıklayın</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="controls-panel">
+            <h3>⚙️ Kontroller</h3>
+            
+            <div class="control-item">
+                <label>
+                    Klavye Girişi
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="keyboardToggle" checked>
+                        <span class="slider"></span>
+                    </label>
+                </label>
+            </div>
+
+            <div class="control-item">
+                <label>
+                    Mouse Girişi
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="mouseToggle" checked>
+                        <span class="slider"></span>
+                    </label>
+                </label>
+            </div>
+
+            <div class="control-item">
+                <label>
+                    Dokunmatik Kontroller
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="touchToggle" checked>
+                        <span class="slider"></span>
+                    </label>
+                </label>
+            </div>
+
+            <div class="control-item">
+                <label>
+                    Otomatik Tam Ekran
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="fullscreenToggle">
+                        <span class="slider"></span>
+                    </label>
+                </label>
+            </div>
+
+            <h3 style="margin-top: 2rem;">📊 İstatistikler</h3>
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="stat-value" id="fpsValue">0</div>
+                    <div class="stat-label">FPS</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value" id="latencyValue">0</div>
+                    <div class="stat-label">Gecikme (ms)</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value" id="bitrateValue">0</div>
+                    <div class="stat-label">Bitrate (Mbps)</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value" id="resolutionValue">-</div>
+                    <div class="stat-label">Çözünürlük</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let ws = null;
+        let peerConnection = null;
+        let dataChannel = null;
+        const streamVideo = document.getElementById('streamVideo');
+        const placeholder = document.getElementById('placeholder');
+        const statusIndicator = document.getElementById('statusIndicator');
+        const connectBtn = document.getElementById('connectBtn');
+        const disconnectBtn = document.getElementById('disconnectBtn');
+
+        // WebRTC configuration
+        const config = {
+            iceServers: [
+                { urls: 'stun:stun.l.google.com:19302' }
+            ]
+        };
+
+        function updateStatus(status) {
+            statusIndicator.className = 'status-indicator ' + status;
+        }
+
+        async function connect() {
+            const serverUrl = document.getElementById('serverUrl').value;
+            
+            if (!serverUrl) {
+                alert('Lütfen sunucu URL\'sini girin');
+                return;
+            }
+
+            updateStatus('connecting');
+            connectBtn.disabled = true;
+
+            try {
+                ws = new WebSocket(serverUrl);
+                
+                ws.onopen = () => {
+                    console.log('WebSocket bağlantısı kuruldu');
+                    updateStatus('connected');
+                    connectBtn.style.display = 'none';
+                    disconnectBtn.style.display = 'inline-block';
+                    setupPeerConnection();
+                };
+
+                ws.onmessage = async (event) => {
+                    const message = JSON.parse(event.data);
+                    await handleSignalingMessage(message);
+                };
+
+                ws.onerror = (error) => {
+                    console.error('WebSocket hatası:', error);
+                    updateStatus('disconnected');
+                    alert('Sunucuya bağlanırken hata oluştu. URL\'yi kontrol edin.');
+                    connectBtn.disabled = false;
+                };
+
+                ws.onclose = () => {
+                    console.log('WebSocket bağlantısı kapandı');
+                    cleanup();
+                };
+
+            } catch (error) {
+                console.error('Bağlantı hatası:', error);
+                updateStatus('disconnected');
+                alert('Bağlantı hatası: ' + error.message);
+                connectBtn.disabled = false;
+            }
+        }
+
+        function setupPeerConnection() {
+            peerConnection = new RTCPeerConnection(config);
+
+            peerConnection.ontrack = (event) => {
+                console.log('Stream alındı');
+                streamVideo.srcObject = event.streams[0];
+                streamVideo.classList.add('active');
+                placeholder.style.display = 'none';
+                
+                // Stats tracking
+                startStatsTracking();
+            };
+
+            peerConnection.onicecandidate = (event) => {
+                if (event.candidate) {
+                    sendToServer({
+                        type: 'iceCandidate',
+                        candidate: event.candidate
+                    });
+                }
+            };
+
+            peerConnection.ondatachannel = (event) => {
+                dataChannel = event.channel;
+                setupDataChannel();
+            };
+
+            // Create data channel for input
+            dataChannel = peerConnection.createDataChannel('cirrus', { ordered: true });
+            setupDataChannel();
+        }
+
+        function setupDataChannel() {
+            dataChannel.onopen = () => {
+                console.log('Data channel açıldı');
+                setupInputHandlers();
+            };
+
+            dataChannel.onclose = () => {
+                console.log('Data channel kapandı');
+            };
+        }
+
+        function setupInputHandlers() {
+            const keyboardEnabled = () => document.getElementById('keyboardToggle').checked;
+            const mouseEnabled = () => document.getElementById('mouseToggle').checked;
+            const touchEnabled = () => document.getElementById('touchToggle').checked;
+
+            // Keyboard events
+            document.addEventListener('keydown', (e) => {
+                if (keyboardEnabled() && dataChannel && dataChannel.readyState === 'open') {
+                    e.preventDefault();
+                    sendInputData({ type: 'keyDown', keyCode: e.keyCode });
+                }
+            });
+
+            document.addEventListener('keyup', (e) => {
+                if (keyboardEnabled() && dataChannel && dataChannel.readyState === 'open') {
+                    e.preventDefault();
+                    sendInputData({ type: 'keyUp', keyCode: e.keyCode });
+                }
+            });
+
+            // Mouse events
+            streamVideo.addEventListener('mousemove', (e) => {
+                if (mouseEnabled() && dataChannel && dataChannel.readyState === 'open') {
+                    const rect = streamVideo.getBoundingClientRect();
+                    const x = (e.clientX - rect.left) / rect.width;
+                    const y = (e.clientY - rect.top) / rect.height;
+                    sendInputData({ type: 'mouseMove', x, y });
+                }
+            });
+
+            streamVideo.addEventListener('mousedown', (e) => {
+                if (mouseEnabled() && dataChannel && dataChannel.readyState === 'open') {
+                    sendInputData({ type: 'mouseDown', button: e.button });
+                }
+            });
+
+            streamVideo.addEventListener('mouseup', (e) => {
+                if (mouseEnabled() && dataChannel && dataChannel.readyState === 'open') {
+                    sendInputData({ type: 'mouseUp', button: e.button });
+                }
+            });
+
+            // Touch events
+            streamVideo.addEventListener('touchstart', (e) => {
+                if (touchEnabled() && dataChannel && dataChannel.readyState === 'open') {
+                    e.preventDefault();
+                    const touch = e.touches[0];
+                    const rect = streamVideo.getBoundingClientRect();
+                    const x = (touch.clientX - rect.left) / rect.width;
+                    const y = (touch.clientY - rect.top) / rect.height;
+                    sendInputData({ type: 'touchStart', x, y });
+                }
+            });
+        }
+
+        function sendInputData(data) {
+            if (dataChannel && dataChannel.readyState === 'open') {
+                dataChannel.send(JSON.stringify(data));
+            }
+        }
+
+        async function handleSignalingMessage(message) {
+            try {
+                if (message.type === 'offer') {
+                    await peerConnection.setRemoteDescription(new RTCSessionDescription(message));
+                    const answer = await peerConnection.createAnswer();
+                    await peerConnection.setLocalDescription(answer);
+                    sendToServer(answer);
+                } else if (message.type === 'iceCandidate') {
+                    await peerConnection.addIceCandidate(new RTCIceCandidate(message.candidate));
+                }
+            } catch (error) {
+                console.error('Signaling mesajı işlenirken hata:', error);
+            }
+        }
+
+        function sendToServer(data) {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify(data));
+            }
+        }
+
+        function startStatsTracking() {
+            setInterval(async () => {
+                if (peerConnection) {
+                    const stats = await peerConnection.getStats();
+                    stats.forEach(report => {
+                        if (report.type === 'inbound-rtp' && report.kind === 'video') {
+                            document.getElementById('fpsValue').textContent = Math.round(report.framesPerSecond || 0);
+                            document.getElementById('bitrateValue').textContent = ((report.bytesReceived * 8 / 1000000) || 0).toFixed(2);
+                        }
+                    });
+                    
+                    if (streamVideo.videoWidth) {
+                        document.getElementById('resolutionValue').textContent = 
+                            `${streamVideo.videoWidth}x${streamVideo.videoHeight}`;
+                    }
+                }
+            }, 1000);
+        }
+
+        function disconnect() {
+            cleanup();
+            if (ws) {
+                ws.close();
+            }
+        }
+
+        function cleanup() {
+            updateStatus('disconnected');
+            connectBtn.style.display = 'inline-block';
+            connectBtn.disabled = false;
+            disconnectBtn.style.display = 'none';
+            
+            if (dataChannel) {
+                dataChannel.close();
+                dataChannel = null;
+            }
+            
+            if (peerConnection) {
+                peerConnection.close();
+                peerConnection = null;
+            }
+            
+            streamVideo.srcObject = null;
+            streamVideo.classList.remove('active');
+            placeholder.style.display = 'block';
+            
+            // Reset stats
+            document.getElementById('fpsValue').textContent = '0';
+            document.getElementById('latencyValue').textContent = '0';
+            document.getElementById('bitrateValue').textContent = '0';
+            document.getElementById('resolutionValue').textContent = '-';
+        }
+
+        // Auto fullscreen toggle
+        document.getElementById('fullscreenToggle').addEventListener('change', (e) => {
+            if (e.target.checked && streamVideo.srcObject) {
+                streamVideo.requestFullscreen?.() || streamVideo.webkitRequestFullscreen?.();
+            }
+        });
+    </script>
+</body>
+</html>
